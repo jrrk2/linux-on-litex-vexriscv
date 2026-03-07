@@ -1,0 +1,89 @@
+Combined patch for LiteX/VexRiscv OpenSBI on Sonata board:
+- Fix LiteX UART driver (readl/writel, event pending)
+- Fix ISA detection for zicsr/zifencei
+- Adjust addresses for Sonata 8MB HyperRAM:
+  FW_TEXT_START=0x40780000, FW_JUMP_FDT_ADDR=0x40770000
+
+--- a/lib/utils/serial/litex-uart.c
++++ b/lib/utils/serial/litex-uart.c
+@@ -20,32 +20,39 @@
+ #define UART_REG_EV_PENDING	4
+ #define UART_REG_EV_ENABLE	5
+
++#define UART_EV_TX	0x1
++#define UART_EV_RX	0x2
++
++
+ /* clang-format on */
+
+ static volatile u32 *uart_base;
+
+-static u8 get_reg(u8 reg)
++static u32 get_reg(u32 reg)
+ {
+-	return readb(uart_base + reg);
++	return readl(uart_base + reg);
+ }
+
+-static void set_reg(u8 reg, u8 val)
++static void set_reg(u32 reg, u32 val)
+ {
+-	writeb(val, uart_base + reg);
++	writel(val, uart_base + reg);
+ }
+
+ static void litex_uart_putc(char ch)
+ {
+ 	while (get_reg(UART_REG_TXFULL));
+ 	set_reg(UART_REG_RXTX, ch);
++	set_reg(UART_REG_EV_PENDING, UART_EV_TX);
+ }
+
+ static int litex_uart_getc(void)
+ {
+ 	if (get_reg(UART_REG_RXEMPTY))
+ 		return -1;
+-	else
+-		return get_reg(UART_REG_RXTX);
++
++	u32 rx = get_reg(UART_REG_RXTX);
++	set_reg(UART_REG_EV_PENDING, UART_EV_RX);
++	return rx;
+ }
+
+ static struct sbi_console_device litex_console = {
+--- a/platform/litex/vexriscv/objects.mk
++++ b/platform/litex/vexriscv/objects.mk
+@@ -17,17 +17,25 @@
+ # Command for platform specific "make run"
+ platform-runcmd = echo LiteX/VexRiscv SMP
+
+-PLATFORM_RISCV_XLEN = 32
+-PLATFORM_RISCV_ABI = ilp32
+-PLATFORM_RISCV_ISA = rv32ima
+-PLATFORM_RISCV_CODE_MODEL = medany
++#PLATFORM_RISCV_XLEN = 32
++#PLATFORM_RISCV_ABI = ilp32
++# openSBI is able to detect if zicsr_zifenci must be
++# added, but without an explicit PLATFORM_RISCV_ISA
++# default is imafdc. So fails with default configuration
++ifeq ($(CC_SUPPORT_ZICSR_ZIFENCEI), y)
++	PLATFORM_RISCV_ISA = rv$(PLATFORM_RISCV_XLEN)ima_zicsr_zifencei
++else
++	PLATFORM_RISCV_ISA = rv$(PLATFORM_RISCV_XLEN)ima
++endif
++#PLATFORM_RISCV_ISA = rv32ima
++#PLATFORM_RISCV_CODE_MODEL = medany
+
+ # Blobs to build
+-FW_TEXT_START=0x40F00000
++FW_TEXT_START=0x40780000
+ FW_DYNAMIC=y
+ FW_JUMP=y
+ FW_JUMP_ADDR=0x40000000
+-FW_JUMP_FDT_ADDR=0x40EF0000
++FW_JUMP_FDT_ADDR=0x40770000
+ FW_PAYLOAD=y
+ FW_PAYLOAD_OFFSET=0x40000000
+-FW_PAYLOAD_FDT_ADDR=0x40EF0000
++FW_PAYLOAD_FDT_ADDR=0x40770000

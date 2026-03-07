@@ -814,3 +814,28 @@ class Embedfire_rise_pro(Board):
             "switches",
             "sdcard",
         })
+
+#---------------------------------------------------------------------------------------------------
+# lowRISC Boards
+#---------------------------------------------------------------------------------------------------
+
+# Sonata support -----------------------------------------------------------------------------------
+
+class Sonata(Board):
+    soc_kwargs = {
+        "with_hyperram"        : True,
+        "with_spi_eth"         : True,
+        "l2_size"              : 0,        # No L2 (use larger CPU caches instead)
+        "flash_cache_size"     : 0,
+        "integrated_sram_size" : 0x1800,
+        "sys_clk_freq"         : int(50e6),
+    }
+    def __init__(self):
+        from litex_boards.targets import lowrisc_sonata
+        Board.__init__(self, lowrisc_sonata.BaseSoC, soc_capabilities={
+            "serial",
+            "sdcard",
+            "spiflash",
+            "leds",
+            "switches",
+        })
