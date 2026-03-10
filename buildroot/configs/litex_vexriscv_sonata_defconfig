@@ -49,5 +49,8 @@ BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_9=y
 # Rootfs customisation
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_LITEX_VEXRISCV_PATH)/board/litex_vexriscv/rootfs_overlay"
 
+# NFS mount support (busybox mount -t nfs needs libtirpc for RPC headers)
+BR2_PACKAGE_LIBTIRPC=y
+
 # Disable extra packages
 # BR2_PACKAGE_PPP is not set
